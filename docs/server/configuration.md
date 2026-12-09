@@ -126,9 +126,9 @@ request that caused the email.
 ## Turnstile
 
 [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) checks that a person, not a script, sends a
-form; most visitors see a small box that ticks itself. It is free and works whether or not the site is behind
-Cloudflare's proxy. Create a widget in the Cloudflare dashboard (*Turnstile → Add widget*, the site's domain, mode
-*Managed*), then set its keys. With both keys set, the check is on in these places; each can be turned off:
+form. It is free and works whether or not the site is behind Cloudflare's proxy. Create a widget in the Cloudflare
+dashboard (*Turnstile → Add widget*, the site's domain, mode *Managed*), then set its keys. With both keys set, the
+check is on in these places; each can be turned off:
 
 | Key | Default | |
 |---|---|---|
@@ -137,10 +137,15 @@ Cloudflare's proxy. Create a widget in the Cloudflare dashboard (*Turnstile → 
 | `Forms` | `true` | Forms made under [Forms](../admin/forms.md) |
 | `Subscribe` | `true` | The Newsletter sign-up block |
 | `SignIn` | `true` | The admin sign-in page |
+| `Appearance` | `interaction-only` | `interaction-only`: visitors see nothing unless Cloudflare suspects a bot and asks for a click ("Verify you are human"). `always`: the box is always shown. |
 
 ```jsonc
 "Turnstile": { "SiteKey": "0x4AAAAAAA…", "SecretKey": "0x4AAAAAAA…" }
 ```
+
+The check starts only when someone starts using a form (clicks into a field, or presses Send before that), not on
+every page view: Cloudflare counts every answer it hands out, and answers for forms nobody sends would show up in its
+dashboard as answers the site never confirmed. Pressing Send before the check has finished simply waits for it.
 
 The server confirms every answer with Cloudflare (`challenges.cloudflare.com`), once, for its own place (a check
 made for a form does not work at sign-in). If Cloudflare cannot be reached, forms and sign-ups are refused for the

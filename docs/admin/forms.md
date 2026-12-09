@@ -64,6 +64,7 @@ Every form has:
   requests together are limited to 10 a minute;
 - size limits per field (200 characters, 5,000 for long text) and 64 KB per submission.
 
-With [Cloudflare Turnstile](../server/configuration.md#turnstile) set up, forms also show Cloudflare's check
-(usually nothing to click) and the server confirms it with Cloudflare before keeping an answer. Visitors then need
+With [Cloudflare Turnstile](../server/configuration.md#turnstile) set up, forms also run Cloudflare's check, unseen
+unless Cloudflare suspects a bot and asks for a click, and the server confirms it with Cloudflare before keeping an
+answer. Visitors then need
 JavaScript to send a form. In the editor the check shows as a dashed placeholder.

@@ -1,4 +1,6 @@
-@* The Cloudflare Turnstile check in a form, when it is on for this place. The widget puts its answer in a hidden
+@* The Cloudflare Turnstile check in a form, when it is on for this place. It runs unseen and shows only when
+   Cloudflare wants the visitor to click (data-appearance="interaction-only"), and only once someone starts using the
+   form (data-execution="execute", started by turnstile-wait.js): page views make no answers nobody sends. The widget puts its answer in a hidden
    cf-turnstile-response field; hp-forms.js (public forms) or the sign-in page loads Cloudflare's script. *@
 @inject Turnstile Checks
 @if (Checks.On(Place))
@@ -9,7 +11,8 @@
     }
     else
     {
-        <div class="hp-turnstile cf-turnstile" data-sitekey="@Checks.SiteKey" data-action="@Turnstile.Action(Place)" data-theme="auto" data-size="flexible"
+        <script src="@Asset.Url("js/turnstile-wait.js")" defer></script>
+        <div class="hp-turnstile cf-turnstile" data-sitekey="@Checks.SiteKey" data-action="@Turnstile.Action(Place)" data-theme="auto" data-size="flexible" data-appearance="@Checks.Appearance" data-execution="execute"
              data-language="auto" data-refresh-expired="auto"></div>
     }
 }

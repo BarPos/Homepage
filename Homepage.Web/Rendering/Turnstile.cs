@@ -26,6 +26,9 @@ public sealed class Turnstile(IOptionsMonitor<TurnstileOptions> options, IHttpCl
 
     public string SiteKey => options.CurrentValue.SiteKey.Trim();
 
+    /// <summary>The widget's data-appearance: hidden until Cloudflare needs the visitor, unless set to always.</summary>
+    public string Appearance => options.CurrentValue.Appearance.Trim().ToLowerInvariant() == "always" ? "always" : "interaction-only";
+
     /// <summary>Whether Turnstile is anywhere (for the Content-Security-Policy).</summary>
     public bool Configured => options.CurrentValue.Configured;
 
@@ -75,7 +78,7 @@ public sealed class Turnstile(IOptionsMonitor<TurnstileOptions> options, IHttpCl
     /// <summary>What a visitor is told when the check did not pass.</summary>
     public static string Message(Result r) => r switch
     {
-        Result.Missing => "Please wait for the security check under the form to finish, then send it again.",
+        Result.Missing => "The security check had not finished yet. Please send it again.",
         Result.Unavailable => "The security check could not be done right now. Please try again in a minute.",
         _ => "The security check did not pass. Please try again.",
     };

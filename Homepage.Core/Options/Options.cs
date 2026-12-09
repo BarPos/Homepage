@@ -82,6 +82,11 @@ public sealed class TurnstileOptions
     public bool Subscribe { get; set; } = true;
     /// <summary>The admin sign-in page.</summary>
     public bool SignIn { get; set; } = true;
+    /// <summary>
+    /// <c>interaction-only</c> (default): the check runs unseen and shows only when Cloudflare wants the visitor to
+    /// click (it suspects a bot). <c>always</c>: the box is always shown.
+    /// </summary>
+    public string Appearance { get; set; } = "interaction-only";
 
     public bool Configured => !string.IsNullOrWhiteSpace(SiteKey) && !string.IsNullOrWhiteSpace(SecretKey);
 }

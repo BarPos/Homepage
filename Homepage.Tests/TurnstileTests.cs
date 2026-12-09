@@ -134,6 +134,9 @@ public sealed class TurnstileHttpTests(PostgresFixture pg)
             var login = await client.GetAsync("/admin/login");
             var loginHtml = await login.Content.ReadAsStringAsync();
             Assert.Contains("class=\"hp-turnstile cf-turnstile\" data-sitekey=\"test-site-key\" data-action=\"signin\"", loginHtml);
+            // unseen unless Cloudflare wants a click, and started only when someone uses the form
+            Assert.Contains("data-appearance=\"interaction-only\" data-execution=\"execute\"", loginHtml);
+            Assert.Contains("/js/turnstile-wait.js", loginHtml);
             Assert.Contains("src=\"https://challenges.cloudflare.com/turnstile/v0/api.js\"", loginHtml);
             Assert.Contains("https://challenges.cloudflare.com", login.Headers.GetValues("Content-Security-Policy").Single());
             var token = Token(loginHtml);

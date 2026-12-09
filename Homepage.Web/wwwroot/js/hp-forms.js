@@ -35,7 +35,11 @@
     document.head.appendChild(s);
   }
   // An answer is good once: after every reply that keeps the form, get a new one.
-  const resetCheck = form => { const w = form.querySelector('.cf-turnstile'); if (w && window.turnstile) try { window.turnstile.reset(w); } catch { /* not rendered yet */ } };
+  // The check then starts again on the next focus or send (turnstile-wait.js).
+  const resetCheck = form => form.querySelectorAll('.cf-turnstile').forEach(w => {
+    if (!window.turnstile) return;
+    try { window.turnstile.reset(w); delete w.dataset.hpStarted; } catch { /* not rendered yet */ }
+  });
 
   document.addEventListener('focusin', e => { const f = e.target.closest?.('form[data-hp-form]'); if (f) fresh(f); });
 
@@ -45,15 +49,15 @@
     e.preventDefault();
     const button = form.querySelector('[type="submit"]');
     if (button.disabled) return;
-    const check = form.querySelector('.cf-turnstile');
-    if (check && !form.querySelector('input[name="cf-turnstile-response"]')?.value) {
-      status(form, 'Please wait for the security check under the form to finish, then send it again.', false);
-      return;
-    }
     button.disabled = true;
     form.classList.add('is-sending');
     clearErrors(form);
     try {
+      // The Turnstile check runs unseen; sent too early, wait for it (it shows itself if Cloudflare wants a click).
+      if (form.querySelector('.cf-turnstile') && window.hpTurnstileAnswer && !(await window.hpTurnstileAnswer(form))) {
+        status(form, 'Please complete the security check below, then send the form again.', false);
+        return;
+      }
       const r = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), headers: { Accept: 'application/json' } });
       const a = await r.json().catch(() => null);
       if (!a) { status(form, r.status === 429 ? 'Too many tries. Please wait a minute and send it again.' : 'Something went wrong. Please try again.', false); return; }
