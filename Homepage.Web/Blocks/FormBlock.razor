@@ -69,6 +69,7 @@
                     </div>
                 }
             </div>
+            <TurnstileWidget Place="Turnstile.Place.Form" Preview="Ctx.Edit" />
             <p class="hp-form-actions"><button class="btn btn-primary btn-medium" type="@(Ctx.Edit ? "button" : "submit")">@_form.SubmitLabel</button></p>
         </form>
         <script src="@Asset.Url("js/hp-forms.js")" defer></script>

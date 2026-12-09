@@ -113,8 +113,13 @@ nav_order: 7
 
 - Public forms and the sign-up block carry a signed token (ASP.NET Core Data Protection) with the time the form was
   shown, and a hidden trap field; too-fast, expired, foreign or trapped submissions are refused or dropped. They are
-  rate limited to 10 a minute per network and limited in size. There is no captcha, so a determined sender can still
-  send junk at that rate.
+  rate limited to 10 a minute per network and limited in size. Without Turnstile there is no captcha, so a determined
+  sender can still send some junk within the limits below.
+- **Turnstile** (when its keys are set): forms, the sign-up block and the admin sign-in need Cloudflare's check,
+  confirmed on the server with the secret key, for that place only and once. The Content-Security-Policy then allows
+  scripts and frames from `https://challenges.cloudflare.com`, and only then.
+- **Limits:** each form takes 3 answers per network in 10 minutes and 10 a day; sign-ups 3 in 10 minutes and 10 a day
+  per network, and 3 a day per email address. In memory: a restart clears them.
 - Answers are checked against the form's fields on the server (types, choices, lengths); unknown fields are ignored.
 - In emails, values from visitors are escaped before the Markdown is rendered, so they cannot add links, images or
   HTML. Only the site's own links (`….url` placeholders) are inserted as they are. The page a form was sent from is

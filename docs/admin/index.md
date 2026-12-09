@@ -23,6 +23,8 @@ you may not see is not listed, a button you may not use is not shown, and the se
 - A network that keeps guessing is **blocked** for 15 minutes, then 1 hour, 6 hours, 1 day and 1 week for each new
   block (even the right password is refused meanwhile). Blocked networks are listed at the top of the **Audit log**,
   where an administrator can **Unblock** one, for example their own after too many typos. A restart clears all blocks.
+- With [Turnstile](../server/configuration.md#turnstile) set up, the sign-in page shows Cloudflare's check; a failed
+  check counts as a failed sign-in.
 - An account that is **invalid**, or that has no permission on any group, cannot sign in.
 - A session ends after 8 hours without activity, 12 hours after sign-in, or when the password is reset or the account
   made invalid. Permissions are checked on every request, so taking a role away takes effect on the user's next click.

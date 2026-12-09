@@ -1,4 +1,6 @@
 <AdminShell Title="Sign in" ShowTitle="false">
+    <Scripts>@if (Checks.On(Turnstile.Place.SignIn)) { <script src="@Turnstile.ScriptUrl" async defer></script> }</Scripts>
+    <ChildContent>
     <div class="login">
         <div class="card">
             <h1>Sign in</h1>
@@ -10,13 +12,16 @@
                 <input id="u" name="userName" type="text" autocomplete="username" required value="@UserName" autofocus />
                 <label for="p">Password</label>
                 <input id="p" name="password" type="password" autocomplete="current-password" required />
+                <TurnstileWidget Place="Turnstile.Place.SignIn" />
                 <div class="form-actions"><button class="btn-primary" type="submit">Sign in</button></div>
             </form>
         </div>
         <p class="muted small">Forgot your password? An administrator can reset it, or on the server run <code>install.sh --reset-password</code>.</p>
     </div>
+    </ChildContent>
 </AdminShell>
 @code {
+    [Inject] public Turnstile Checks { get; set; } = default!;
     [Parameter] public string Token { get; set; } = "";
     [Parameter] public string? Error { get; set; }
     [Parameter] public string? UserName { get; set; }

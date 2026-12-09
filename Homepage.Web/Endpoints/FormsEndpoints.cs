@@ -34,10 +34,10 @@ public static partial class FormsEndpoints
     }
 
     private static IResult Answer(HttpRequest req, RenderContext ctx, bool ok, string message, Dictionary<string, string>? errors = null, string? redirect = null,
-        string heading = "")
+        string heading = "", int? status = null)
     {
         if (WantsJson(req))
-            return Results.Json(new { ok, message, errors = errors ?? [], redirect }, statusCode: ok ? 200 : 400);
+            return Results.Json(new { ok, message, errors = errors ?? [], redirect }, statusCode: status ?? (ok ? 200 : 400));
         if (ok && redirect is not null) return Results.Redirect(redirect);
         var items = errors?.Values.Distinct().ToList() ?? [];
         return Html.Render<MessagePage>(new
@@ -45,7 +45,7 @@ public static partial class FormsEndpoints
             Ctx = ctx, Heading = heading.Length > 0 ? heading : ok ? "Thank you" : "Please check the form",
             Text = message, Items = items, ButtonText = ok ? "Go to the home page" : "Back to the form",
             ButtonUrl = ok ? "/" : (req.Headers.Referer.ToString() is { Length: > 0 } back && back.StartsWith('/') ? back : FromPage(req) is { Length: > 0 } p ? p : "/"),
-        }, ok ? 200 : 400);
+        }, status ?? (ok ? 200 : 400));
     }
 
     /// <summary>The posted form, at most <see cref="MaxBody"/> bytes (also when the client sends no Content-Length); null if it is not one.</summary>
@@ -60,7 +60,7 @@ public static partial class FormsEndpoints
     public static void MapForms(this WebApplication app)
     {
         app.MapPost("/hp/forms/{id:int}", async (int id, HttpRequest req, FormService forms, MailService mail, FormGuard guard, RenderContextFactory ctxf,
-            CancellationToken ct) =>
+            Turnstile turnstile, SubmitLimiter limits, CancellationToken ct) =>
         {
             var ctx = await ctxf.CreateAsync(ct: ct);
             var form = await forms.GetAsync(id, ct);
@@ -75,6 +75,10 @@ public static partial class FormsEndpoints
             }
             var check = FormService.Check(form, name => data[name].Select(v => v ?? "").ToList());
             if (!check.Ok) return Answer(req, ctx, false, "Some answers need another look.", check.Errors);
+            var human = await turnstile.VerifyAsync(Turnstile.Place.Form, data[Turnstile.ResponseField], req.HttpContext.Connection.RemoteIpAddress, ct);
+            if (human != Turnstile.Result.Ok) return Answer(req, ctx, false, Turnstile.Message(human), status: human == Turnstile.Result.Unavailable ? 503 : 400);
+            if (!limits.TryForm(id, req.HttpContext.Connection.RemoteIpAddress))
+                return Answer(req, ctx, false, "This form was sent from your network several times already. Please try again later.", status: 429);
 
             var page = FromPage(req);
             await forms.StoreAsync(form, check.Data, page, ct);
@@ -114,7 +118,7 @@ public static partial class FormsEndpoints
         }).RequireRateLimiting("forms");
 
         app.MapPost("/hp/mail/subscribe/{listId:int}", async (int listId, HttpRequest req, MailService mail, FormGuard guard, RenderContextFactory ctxf,
-            CancellationToken ct) =>
+            Turnstile turnstile, SubmitLimiter limits, CancellationToken ct) =>
         {
             var ctx = await ctxf.CreateAsync(ct: ct);
             if (await ReadAsync(req, ct) is not { } data) return Answer(req, ctx, false, "The form could not be read.");
@@ -126,6 +130,10 @@ public static partial class FormsEndpoints
             }
             var email = data["email"].ToString();
             if (!MailAddresses.IsValid(email.Trim())) return Answer(req, ctx, false, "Enter an email address.", new() { ["email"] = "Enter an email address." });
+            var human = await turnstile.VerifyAsync(Turnstile.Place.Subscribe, data[Turnstile.ResponseField], req.HttpContext.Connection.RemoteIpAddress, ct);
+            if (human != Turnstile.Result.Ok) return Answer(req, ctx, false, Turnstile.Message(human), status: human == Turnstile.Result.Unavailable ? 503 : 400);
+            if (!limits.TrySubscribe(listId, email, req.HttpContext.Connection.RemoteIpAddress))
+                return Answer(req, ctx, false, "Too many sign-ups from your network or for this address. Please try again later.", status: 429);
             try
             {
                 var r = await mail.SubscribeAsync(listId, email, data["name"].ToString(), "Sign-up block", ctx.Site.Title, SiteEndpoints.BaseUrl(ctx.Site.BaseUrl, req), ct: ct);

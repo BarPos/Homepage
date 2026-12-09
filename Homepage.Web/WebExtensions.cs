@@ -19,6 +19,9 @@ public static class WebExtensions
         services.AddSingleton<SignInLimiter>();
         services.AddSingleton<FormGuard>();
         services.AddSingleton<SignInAudit>();
+        services.AddSingleton<Turnstile>();
+        services.AddSingleton<SubmitLimiter>();
+        services.AddHttpClient(Turnstile.HttpClientName, c => c.Timeout = TimeSpan.FromSeconds(15));
         services.AddOutputCache(SiteEndpoints.AddPublicCachePolicy);
         services.AddAntiforgery(o =>
         {
@@ -67,6 +70,16 @@ public static class WebExtensions
         "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
         "frame-ancestors 'self'; form-action 'self'; base-uri 'self'; object-src 'none'";
 
+    /// <summary>With Turnstile on, its script and its frame come from Cloudflare.</summary>
+    public static string WithTurnstile(string csp, bool on)
+    {
+        if (!on) return csp;
+        csp = csp.Replace("script-src 'self'", "script-src 'self' " + Turnstile.Origin, StringComparison.Ordinal);
+        return csp.Contains("frame-src ", StringComparison.Ordinal)
+            ? csp.Replace("frame-src ", "frame-src " + Turnstile.Origin + " ", StringComparison.Ordinal)
+            : csp.Replace("frame-ancestors", "frame-src " + Turnstile.Origin + "; frame-ancestors", StringComparison.Ordinal);
+    }
+
     /// <summary>Security headers, output cache, auth and all endpoints. Call after UseForwardedHeaders.</summary>
     public static void UseHomepageWeb(this WebApplication app)
     {
@@ -77,7 +90,8 @@ public static class WebExtensions
             h["X-Content-Type-Options"] = "nosniff";
             h["Referrer-Policy"] = "strict-origin-when-cross-origin";
             h["X-Frame-Options"] = isAdmin ? "SAMEORIGIN" : "DENY";
-            if (!h.ContainsKey("Content-Security-Policy")) h["Content-Security-Policy"] = isAdmin ? AdminCsp : PublicCsp;
+            if (!h.ContainsKey("Content-Security-Policy"))
+                h["Content-Security-Policy"] = WithTurnstile(isAdmin ? AdminCsp : PublicCsp, ctx.RequestServices.GetRequiredService<Turnstile>().Configured);
             // no-transform: proxies such as Cloudflare must not rewrite these. Cloudflare's email protection replaces
             // addresses with "[email protected]" links and decodes them with a script that runs once per page load,
             // so in the admin and in htmx fragments (swapped in later) the addresses would stay broken.

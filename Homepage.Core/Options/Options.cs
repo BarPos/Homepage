@@ -66,3 +66,22 @@ public static class ForwardedHeadersParsing
             ? net
             : throw new InvalidOperationException($"Site:ForwardedHeaders:KnownNetworks: '{value}' is not a CIDR network.");
 }
+
+/// <summary>
+/// Cloudflare Turnstile (section <c>Turnstile</c>): a check that a person, not a script, sends a form. On when both keys
+/// are set; each place can be turned off on its own.
+/// </summary>
+public sealed class TurnstileOptions
+{
+    public const string Section = "Turnstile";
+    public string SiteKey { get; set; } = "";
+    public string SecretKey { get; set; } = "";
+    /// <summary>Forms made under Forms (the Form block).</summary>
+    public bool Forms { get; set; } = true;
+    /// <summary>The Newsletter sign-up block.</summary>
+    public bool Subscribe { get; set; } = true;
+    /// <summary>The admin sign-in page.</summary>
+    public bool SignIn { get; set; } = true;
+
+    public bool Configured => !string.IsNullOrWhiteSpace(SiteKey) && !string.IsNullOrWhiteSpace(SecretKey);
+}

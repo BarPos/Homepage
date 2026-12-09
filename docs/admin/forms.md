@@ -54,11 +54,16 @@ are quoted so spreadsheets do not run them as formulas. Exports and deletions ar
 
 ## Spam
 
-Forms have no captcha. Instead:
+Every form has:
 
 - a hidden field that people do not see but bots fill in: such a submission looks successful to the bot and is
   dropped;
 - a signed timestamp: answers sent within 2 seconds of loading the form, or with a form older than a week, are
   refused;
-- at most 10 submissions a minute per network;
+- limits per network (IPv6 per /64): each form accepts 3 answers in 10 minutes and 10 a day; all form and sign-up
+  requests together are limited to 10 a minute;
 - size limits per field (200 characters, 5,000 for long text) and 64 KB per submission.
+
+With [Cloudflare Turnstile](../server/configuration.md#turnstile) set up, forms also show Cloudflare's check
+(usually nothing to click) and the server confirms it with Cloudflare before keeping an answer. Visitors then need
+JavaScript to send a form. In the editor the check shows as a dashed placeholder.

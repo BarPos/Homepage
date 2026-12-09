@@ -123,6 +123,32 @@ or as environment variables: `HOMEPAGE_Mail__Host=smtp.example.com`, `HOMEPAGE_M
 Links in emails (confirm, unsubscribe, the admin) use the site address from **Settings**, or the address of the
 request that caused the email.
 
+## Turnstile
+
+[Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) checks that a person, not a script, sends a
+form; most visitors see a small box that ticks itself. It is free and works whether or not the site is behind
+Cloudflare's proxy. Create a widget in the Cloudflare dashboard (*Turnstile → Add widget*, the site's domain, mode
+*Managed*), then set its keys. With both keys set, the check is on in these places; each can be turned off:
+
+| Key | Default | |
+|---|---|---|
+| `SiteKey` | — | The widget's site key (public, shown in pages) |
+| `SecretKey` | — | The widget's secret key (only the server uses it, to confirm answers with Cloudflare) |
+| `Forms` | `true` | Forms made under [Forms](../admin/forms.md) |
+| `Subscribe` | `true` | The Newsletter sign-up block |
+| `SignIn` | `true` | The admin sign-in page |
+
+```jsonc
+"Turnstile": { "SiteKey": "0x4AAAAAAA…", "SecretKey": "0x4AAAAAAA…" }
+```
+
+The server confirms every answer with Cloudflare (`challenges.cloudflare.com`), once, for its own place (a check
+made for a form does not work at sign-in). If Cloudflare cannot be reached, forms and sign-ups are refused for the
+moment ("try again in a minute"), but sign-in goes ahead (its own limits still apply) so an outage cannot lock
+administrators out; the audit log notes it. A failed check at sign-in counts as a failed sign-in, so scripts are
+blocked like password guessers. To try it locally, Cloudflare's test keys always pass: site key
+`1x00000000000000000000AA`, secret key `1x0000000000000000000000000000000AA`.
+
 ## Logging
 
 Standard ASP.NET Core logging (`Logging:LogLevel`). The service logs to the journal: `journalctl -u homepage -f`.

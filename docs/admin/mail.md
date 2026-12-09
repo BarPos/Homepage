@@ -38,7 +38,9 @@ A list has a name (subscribers see it), a description (only shown in the admin) 
 
 People join with a [Newsletter sign-up block](blocks.md#newsletter-sign-up), a form's consent checkbox, or when you
 add them on the list's page (tick *They already agreed* to skip the confirmation email). The sign-up block answers
-the same whether an address is new or already on the list, so nobody can find out who is subscribed.
+the same whether an address is new or already on the list, so nobody can find out who is subscribed. Sign-ups are
+limited to 3 in 10 minutes and 10 a day per network, and 3 a day per email address (so nobody can flood someone's
+inbox with confirmation emails), and use [Turnstile](../server/configuration.md#turnstile) when it is set up.
 
 Every email to a list ends with an unsubscribe link, and carries the `List-Unsubscribe` and
 `List-Unsubscribe-Post` headers, so mail apps show their own one-click *Unsubscribe* button. **Unsubscribe** on the

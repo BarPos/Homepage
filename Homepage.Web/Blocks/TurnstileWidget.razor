@@ -1,0 +1,20 @@
+@* The Cloudflare Turnstile check in a form, when it is on for this place. The widget puts its answer in a hidden
+   cf-turnstile-response field; hp-forms.js (public forms) or the sign-in page loads Cloudflare's script. *@
+@inject Turnstile Checks
+@if (Checks.On(Place))
+{
+    if (Preview)
+    {
+        <div class="hp-turnstile hp-turnstile-preview" aria-hidden="true">Security check (Cloudflare Turnstile) appears here on the site</div>
+    }
+    else
+    {
+        <div class="hp-turnstile cf-turnstile" data-sitekey="@Checks.SiteKey" data-action="@Turnstile.Action(Place)" data-theme="auto" data-size="flexible"
+             data-language="auto" data-refresh-expired="auto"></div>
+    }
+}
+@code {
+    [Parameter, EditorRequired] public Turnstile.Place Place { get; set; }
+    /// <summary>In the editor canvas: a placeholder instead of a real check.</summary>
+    [Parameter] public bool Preview { get; set; }
+}

@@ -27,6 +27,16 @@
     const e = f.querySelector('.hp-error'); if (e) { e.textContent = ''; e.hidden = true; }
   });
 
+  // Cloudflare Turnstile (when the site uses it): its script, once, for every check on the page.
+  if (document.querySelector('.cf-turnstile') && !document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]')) {
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    s.async = true;
+    document.head.appendChild(s);
+  }
+  // An answer is good once: after every reply that keeps the form, get a new one.
+  const resetCheck = form => { const w = form.querySelector('.cf-turnstile'); if (w && window.turnstile) try { window.turnstile.reset(w); } catch { /* not rendered yet */ } };
+
   document.addEventListener('focusin', e => { const f = e.target.closest?.('form[data-hp-form]'); if (f) fresh(f); });
 
   document.addEventListener('submit', async e => {
@@ -35,6 +45,11 @@
     e.preventDefault();
     const button = form.querySelector('[type="submit"]');
     if (button.disabled) return;
+    const check = form.querySelector('.cf-turnstile');
+    if (check && !form.querySelector('input[name="cf-turnstile-response"]')?.value) {
+      status(form, 'Please wait for the security check under the form to finish, then send it again.', false);
+      return;
+    }
     button.disabled = true;
     form.classList.add('is-sending');
     clearErrors(form);
@@ -65,6 +80,7 @@
     } catch {
       status(form, 'Could not send. Check your connection and try again.', false);
     } finally {
+      if (form.isConnected) resetCheck(form);
       button.disabled = false;
       form.classList.remove('is-sending');
     }

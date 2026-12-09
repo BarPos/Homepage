@@ -25,6 +25,7 @@ public static class ServiceCollectionExtensions
         services.Configure<SiteOptions>(config.GetSection(SiteOptions.Section));
         services.Configure<PathsOptions>(config.GetSection(PathsOptions.Section));
         services.Configure<UpdatesOptions>(config.GetSection(UpdatesOptions.Section));
+        services.Configure<TurnstileOptions>(config.GetSection(TurnstileOptions.Section));
 
         var cs = config.GetConnectionString("Default");
         if (string.IsNullOrWhiteSpace(cs))

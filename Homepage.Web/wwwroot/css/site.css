@@ -383,6 +383,10 @@ html[data-glass="off"] .hp-form input:not([type=checkbox]):not([type=radio]),htm
 .hp-error{color:#d33;font-size:.85rem;font-weight:500}
 .hp-field.has-error input,.hp-field.has-error textarea,.hp-field.has-error select{border-color:#d33}
 .hp-form-actions{margin:.25rem 0 0}
+.hp-turnstile{min-height:65px;max-width:100%}
+.hp-subscribe .hp-turnstile{margin-top:.6rem}
+.hp-turnstile-preview{display:flex;align-items:center;justify-content:center;max-width:300px;padding:0 1rem;border:1px dashed var(--color-border);
+  border-radius:max(calc(var(--radius)*.6),6px);color:var(--color-muted);font-size:.85rem;text-align:center}
 .hp-form.is-sending button[type=submit]{opacity:.7;cursor:progress}
 .hp-form-status{padding:.7rem .9rem;border-radius:max(calc(var(--radius)*.7),8px);font-weight:500}
 .hp-form-status.is-error{background:color-mix(in srgb,#d33 10%,var(--color-surface));color:color-mix(in srgb,#d33 80%,var(--color-text))}

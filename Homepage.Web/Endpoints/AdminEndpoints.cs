@@ -39,14 +39,15 @@ public static class AdminEndpoints
             }));
 
         anon.MapPost("/login", async (HttpContext http, IAntiforgery af, UserManager<User> users, IPermissionService perms, IAuditLog audit,
-            SignInLimiter limiter, SignInAudit signInAudit, TimeProvider time, [FromForm] string userName, [FromForm] string password, [FromForm] string? returnUrl) =>
+            SignInLimiter limiter, SignInAudit signInAudit, Turnstile turnstile, TimeProvider time, [FromForm] string userName, [FromForm] string password,
+            [FromForm] string? returnUrl) =>
         {
             if (!await af.IsRequestValidAsync(http)) return Results.BadRequest();
             const string fail = "Wrong user name or password, or too many attempts. Wait a few minutes and try again.";
             var ip = http.Connection.RemoteIpAddress;
             var ipText = AuditRequestInfo.Normalize(ip);
-            IResult Failed(string? name = null) =>
-                Html.Render<LoginPage>(new { Token = af.GetAndStoreTokens(http).RequestToken ?? "", Error = fail, UserName = name }, 401);
+            IResult Failed(string? name = null, string message = fail) =>
+                Html.Render<LoginPage>(new { Token = af.GetAndStoreTokens(http).RequestToken ?? "", Error = message, UserName = name }, 401);
 
             var account = (userName ?? "").Trim().ToUpperInvariant();
             var reservation = limiter.TryReserve(account, ip, out var refusal);
@@ -54,6 +55,15 @@ public static class AdminEndpoints
             {
                 await signInAudit.RefusedAsync(http, refusal!);
                 return Failed(userName);
+            }
+            // The Turnstile check before the password: a failed check uses up the attempt, so scripts get blocked like guessers.
+            // When Cloudflare cannot be reached, sign-in goes on (the limits still apply): an outage must not lock admins out.
+            var human = await turnstile.VerifyAsync(Turnstile.Place.SignIn, http.Request.Form[Turnstile.ResponseField], ip);
+            if (human is Turnstile.Result.Missing or Turnstile.Result.Failed)
+            {
+                await signInAudit.FailedAsync(http, "(sign-in)", "", account,
+                    human == Turnstile.Result.Missing ? "No Turnstile answer was sent (the password was not checked)" : "The Turnstile check did not pass (the password was not checked)");
+                return Failed(userName, Turnstile.Message(human));
             }
             var user = await users.FindByNameAsync((userName ?? "").Trim());
             // Always pay for one password hash, so the response time does not tell which user names exist.
@@ -77,7 +87,8 @@ public static class AdminEndpoints
                 return Results.Redirect("/admin/login/2fa");
             }
             await AdminSession.SignInAsync(http, user, ipText, time.GetUtcNow());
-            await audit.WriteAsync(user.UserName ?? "", "signin", "User", user.Id.ToString(), "", ipText);
+            await audit.WriteAsync(user.UserName ?? "", "signin", "User", user.Id.ToString(),
+                human == Turnstile.Result.Unavailable ? "Cloudflare Turnstile could not be reached; signed in without the check" : "", ipText);
             return Results.Redirect(AdminSession.SafeReturnUrl(returnUrl));
         }).RequireRateLimiting("signin");
 
