@@ -152,6 +152,9 @@ if (createName is not null)
 }
 
 if (site.ForwardedHeaders.Enabled) app.UseForwardedHeaders();
+// After the forwarded headers: through a proxy on this server, the address it reports is Cloudflare's.
+if (site.Cloudflare || site.CloudflareTunnel)
+    Homepage.Web.Rendering.Cloudflare.UseCloudflareClientAddress(app, Homepage.Web.Rendering.Cloudflare.Networks(site.CloudflareNetworks), site.CloudflareTunnel);
 
 // Health endpoint for update.sh. Loopback only (behind a same-host proxy, forwarded headers are applied first,
 // so proxied requests carry the client's address; block /healthz in the proxy as well).

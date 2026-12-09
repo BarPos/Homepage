@@ -11,6 +11,16 @@ public sealed class SiteOptions
     public string Certificate { get; set; } = "";
     public string CertificateKey { get; set; } = "";
     public ForwardedHeadersSettings ForwardedHeaders { get; set; } = new();
+    /// <summary>Take the visitor's address from Cloudflare's CF-Connecting-IP on requests from Cloudflare's networks.</summary>
+    public bool Cloudflare { get; set; } = true;
+    /// <summary>
+    /// A Cloudflare Tunnel (cloudflared) on this machine is the only way in: CF-Connecting-IP is also taken from requests
+    /// from this machine. Never with a proxy on this machine that the internet can reach directly: it would pass on a
+    /// made-up header.
+    /// </summary>
+    public bool CloudflareTunnel { get; set; }
+    /// <summary>Networks to treat as Cloudflare in addition to the built-in list (CIDR).</summary>
+    public List<string> CloudflareNetworks { get; set; } = [];
 }
 
 public sealed class ForwardedHeadersSettings

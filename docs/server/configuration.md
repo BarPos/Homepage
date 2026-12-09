@@ -46,6 +46,25 @@ the database instead (see [Settings in the database](#settings-in-the-database))
 | `ForwardedHeaders:Enabled` | `false` | Trust `X-Forwarded-For`, `-Proto` and `-Host` from a reverse proxy, so sign-in limits and the audit log see the visitor's address, and cookies are marked secure behind HTTPS. **Turn it on behind Caddy or nginx.** |
 | `ForwardedHeaders:KnownProxies` | `[]` | IP addresses whose forwarded headers are trusted. Loopback is always trusted, so a proxy on the same machine needs nothing here. |
 | `ForwardedHeaders:KnownNetworks` | `[]` | Networks whose forwarded headers are trusted (CIDR, e.g. `10.0.0.0/24`) |
+| `Cloudflare` | `true` | Behind Cloudflare's proxy: take the visitor's address from `CF-Connecting-IP`, but only on requests that come from [Cloudflare's networks](https://www.cloudflare.com/ips/) (directly, or through a trusted proxy on this server). Without it, sign-in limits and the audit log see Cloudflare's addresses, and a block would hit every visitor of that Cloudflare data center. |
+| `CloudflareTunnel` | `false` | A [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) (`cloudflared` on this machine) is the only way in: `CF-Connecting-IP` is also taken from requests from this machine. **Only** when nothing else on this machine passes requests from the internet to Homepage: a proxy that the internet can reach directly would pass on a made-up header. |
+| `CloudflareNetworks` | `[]` | More networks to treat as Cloudflare, should Cloudflare add some (CIDR) |
+
+Behind Cloudflare, the visitor's address (in the audit log, for sign-in limits and blocks, rate limits, analytics
+countries) comes from Cloudflare's `CF-Connecting-IP`:
+
+| Setup | Settings |
+|---|---|
+| Cloudflare → Homepage (HTTPS on port 443) | nothing to do (`Cloudflare` is on) |
+| Cloudflare → Caddy or nginx on this server → Homepage | `ForwardedHeaders:Enabled` (the installer sets it for the plain-HTTP setup), so the proxy's report of Cloudflare's address is used, and then Cloudflare's report of the visitor's |
+| Cloudflare Tunnel (`cloudflared`) → Homepage | `CloudflareTunnel: true` |
+
+A request that does not come from Cloudflare keeps its own address, whatever `CF-Connecting-IP` it sends. To check,
+fail a sign-in on purpose and look at the address in the **Audit log**: it should be yours, not one of
+[Cloudflare's](https://www.cloudflare.com/ips/). Cloudflare's *Email
+Address Obfuscation* may stay on: the admin and the parts of pages loaded later (search, *Load more*) are sent with
+`Cache-Control: no-transform`, which tells Cloudflare not to rewrite them, so addresses there are not replaced with
+`[email protected]` links.
 
 The admin cookie is `Secure` when the request is HTTPS (directly, or as reported by a trusted proxy). Over plain HTTP
 without a proxy, sign-in works but the password and cookie travel unencrypted: use that only on a trusted network.

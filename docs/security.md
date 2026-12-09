@@ -16,6 +16,18 @@ nav_order: 7
   15 minutes: 5 failures per account from one network, 20 per network, 50 per account from all networks; IPv6
   addresses count per /64. A slot is reserved before the password is checked, so parallel guesses get no extra tries.
   Sign-in requests are also limited to 10 per minute per network.
+- **Blocked networks:** a network that reaches its limit is blocked: all its sign-ins are refused, even with the right
+  password, for 15 minutes, then 1 hour, 6 hours, 1 day and 1 week for each new block. After a day without a block it
+  starts again at 15 minutes. One account guessed from many networks is limited on its own (blocking networks would
+  not help). Blocks are kept in memory, so a restart clears them; an administrator can lift one on the **Audit log**
+  page.
+- **Behind Cloudflare** the visitor's address comes from `CF-Connecting-IP`, but only on requests from Cloudflare's
+  published networks (or from `cloudflared` with `Site:CloudflareTunnel`), so a visitor cannot pick their own address
+  to dodge a block or to get someone else blocked (see [Configuration](server/configuration.md#site)).
+- **Audit log of sign-ins:** each failure says why (unknown name, wrong password, invalid account, wrong two-factor
+  code), how many failures the account and the network have left before a block, and the country and browser (or the
+  script's own name). New blocks are logged with their length; refused attempts during a block are counted, logged the
+  1st, 10th, 100th, … time.
 - **No user enumeration:** an unknown user name costs the same password hash as a real one, and every failure shows
   the same message. Note that posts show their author's **display name**, which is the user name until
   someone changes it: set a display name (Your profile) if the login name should stay private.

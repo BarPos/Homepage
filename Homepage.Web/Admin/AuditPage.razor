@@ -1,4 +1,36 @@
 <AdminShell Title="Audit log" Section="audit">
+    @if (!string.IsNullOrEmpty(Message)) { <div class="inline-alert ok">@Message</div> }
+    @if (!string.IsNullOrEmpty(Error)) { <div class="inline-alert">@Error</div> }
+    @if (Blocked.Count > 0)
+    {
+        <div class="card blocked-networks">
+            <h2 class="card-title">Blocked from signing in</h2>
+            <p class="muted small">Networks with too many failed sign-ins. Each new block lasts longer: 15 minutes, 1 hour, 6 hours, 1 day, 1 week. A restart of the server clears them.</p>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Network</th><th>Block</th><th>Until</th><th>Refused since</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var b in Blocked)
+                        {
+                            <tr>
+                                <td><code>@b.Network</code></td>
+                                <td>@b.Level of @Homepage.Web.Rendering.SignInLimiter.BlockSteps.Length (@Homepage.Web.Rendering.SignInAudit.Length(Homepage.Web.Rendering.SignInLimiter.BlockSteps[b.Level - 1]))</td>
+                                <td class="nowrap">@b.Until.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                                <td>@(b.Refused - 1)</td>
+                                <td class="right">
+                                    <form method="post" action="/admin/audit/unblock" data-confirm="Sign-ins from @b.Network are allowed again at once, and its next block starts at 15 minutes." data-confirm-title="Unblock this network?" data-confirm-button="Unblock">
+                                        <input type="hidden" name="__RequestVerificationToken" value="@Token" />
+                                        <input type="hidden" name="network" value="@b.Network" />
+                                        <button class="btn-sm">Unblock</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
     <ListFilters Url="Url" Placeholder="Search who, what, details, address…">
         <select name="area" aria-label="Area">
             <option value="">Everything</option>
@@ -26,6 +58,11 @@
 @code {
     [Parameter, EditorRequired] public PagedResult<AuditEntry> Result { get; set; } = default!;
     [Parameter, EditorRequired] public ListUrl Url { get; set; } = default!;
+    [Parameter] public IReadOnlyList<(string Network, int Level, DateTimeOffset Until, int Refused)> Blocked { get; set; } = [];
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
+    private string Token => HttpContext is null ? "" : AdminContext.From(HttpContext)?.CsrfToken ?? "";
 
     public static readonly (string Key, string Label)[] Areas =
     [

@@ -14,6 +14,8 @@
     <script src="@Asset.Url("lib/alpine.min.js")" defer></script>
 </head>
 <body class="@BodyClass">
+    @* Cloudflare's email protection leaves the admin alone (also announced with Cache-Control: no-transform). *@
+    @((MarkupString)"<!--email_off-->")
     @if (A is not null)
     {
         <header class="topbar">
@@ -82,6 +84,7 @@
             @ChildContent
         </main>
     }
+    @((MarkupString)"<!--/email_off-->")
 </body>
 </html>
 @code {

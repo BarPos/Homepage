@@ -39,7 +39,7 @@ public static class AdminEndpoints
             }));
 
         anon.MapPost("/login", async (HttpContext http, IAntiforgery af, UserManager<User> users, IPermissionService perms, IAuditLog audit,
-            SignInLimiter limiter, TimeProvider time, [FromForm] string userName, [FromForm] string password, [FromForm] string? returnUrl) =>
+            SignInLimiter limiter, SignInAudit signInAudit, TimeProvider time, [FromForm] string userName, [FromForm] string password, [FromForm] string? returnUrl) =>
         {
             if (!await af.IsRequestValidAsync(http)) return Results.BadRequest();
             const string fail = "Wrong user name or password, or too many attempts. Wait a few minutes and try again.";
@@ -48,10 +48,11 @@ public static class AdminEndpoints
             IResult Failed(string? name = null) =>
                 Html.Render<LoginPage>(new { Token = af.GetAndStoreTokens(http).RequestToken ?? "", Error = fail, UserName = name }, 401);
 
-            var reservation = limiter.TryReserve((userName ?? "").Trim().ToUpperInvariant(), ip);
+            var account = (userName ?? "").Trim().ToUpperInvariant();
+            var reservation = limiter.TryReserve(account, ip, out var refusal);
             if (reservation is null)
             {
-                await audit.WriteAsync("(sign-in)", "signin.limited", "User", "", "", ipText);
+                await signInAudit.RefusedAsync(http, refusal!);
                 return Failed(userName);
             }
             var user = await users.FindByNameAsync((userName ?? "").Trim());
@@ -60,7 +61,10 @@ public static class AdminEndpoints
             if (user is null || !user.Valid || !ok)
             {
                 // Never store the typed name of an unknown account: it is often a password typed into the wrong field.
-                await audit.WriteAsync(user?.UserName ?? "(unknown user)", "signin.failed", "User", user?.Id.ToString() ?? "", "", ipText);
+                var reason = user is null ? "No account with the typed name (the name is not kept)"
+                    : !user.Valid ? (ok ? "The account is invalid (the password was right)" : "Wrong password; the account is also invalid")
+                    : "Wrong password";
+                await signInAudit.FailedAsync(http, user?.UserName ?? "(unknown user)", user?.Id.ToString() ?? "", account, reason);
                 return Failed(userName);
             }
             limiter.Succeeded(reservation);
@@ -83,7 +87,7 @@ public static class AdminEndpoints
                 : (IResult)Html.Render<LoginTwoFactorPage>(new { Token = af.GetAndStoreTokens(http).RequestToken ?? "" }));
 
         anon.MapPost("/login/2fa", async (HttpContext http, IAntiforgery af, UserManager<User> users, IAuditLog audit, SignInLimiter limiter,
-            TimeProvider time, [FromForm] string code) =>
+            SignInAudit signInAudit, TimeProvider time, [FromForm] string code) =>
         {
             if (!await af.IsRequestValidAsync(http)) return Results.BadRequest();
             var pending = AdminSession.GetPending(http);
@@ -98,15 +102,20 @@ public static class AdminEndpoints
                 AdminSession.ClearPending(http);
                 return Results.Redirect("/admin/login");
             }
-            var reservation = limiter.TryReserve("2FA|" + user.Id, ip);
-            if (reservation is null) return Failed("Too many attempts. Wait a few minutes and try again.");
+            var reservation = limiter.TryReserve("2FA|" + user.Id, ip, out var refusal);
+            if (reservation is null)
+            {
+                await signInAudit.RefusedAsync(http, refusal!);
+                return Failed("Too many attempts. Wait a few minutes and try again.");
+            }
             var clean = new string((code ?? "").Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray());
             var ok = clean.Length == 6 && clean.All(char.IsAsciiDigit)
                 ? await users.VerifyTwoFactorTokenAsync(user, users.Options.Tokens.AuthenticatorTokenProvider, clean)
                 : clean.Length > 0 && (await users.RedeemTwoFactorRecoveryCodeAsync(user, (code ?? "").Trim())).Succeeded;
             if (!ok)
             {
-                await audit.WriteAsync(user.UserName ?? "", "signin.failed", "User", user.Id.ToString(), "wrong two-factor code", ipText);
+                await signInAudit.FailedAsync(http, user.UserName ?? "", user.Id.ToString(), "2FA|" + user.Id,
+                    "Right password, wrong two-factor code" + (clean.Length is > 0 and not 6 ? " (a recovery code)" : ""));
                 return Failed("That code is not right. Use the current code from your authenticator app, or a recovery code.");
             }
             limiter.Succeeded(reservation);
@@ -1347,7 +1356,21 @@ public static class AdminEndpoints
                 q = q.Where(x => x.AtUtc >= from.ToUniversalTime());
             if (DateTime.TryParse(url["to"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var to))
                 q = q.Where(x => x.AtUtc < to.AddDays(1).ToUniversalTime());
-            return Html.Render<AuditPage>(new { Result = await q.OrderByDescending(x => x.Id).ToPageAsync(Int(url["page"]), Int(url["size"])), Url = url });
+            var (message, error) = FlashCookie.Take(http);
+            return Html.Render<AuditPage>(new
+            {
+                Result = await q.OrderByDescending(x => x.Id).ToPageAsync(Int(url["page"]), Int(url["size"])), Url = url,
+                Blocked = AdminContext.Get(http).Perms.IsAdmin ? http.RequestServices.GetRequiredService<SignInLimiter>().Blocked() : [],
+                Message = message, Error = error,
+            });
+        });
+
+        admin.MapPost("/audit/unblock", async (HttpContext http, SignInLimiter limiter, IAuditLog audit, [FromForm] string network) =>
+        {
+            if (!AdminContext.Get(http).Perms.IsAdmin) throw new AccessDeniedException("Unblocking needs admin: rw.");
+            if (!limiter.Unblock(network)) return FlashCookie.Redirect(http, "/admin/audit", "That network is not blocked any more.", error: true);
+            await audit.WriteAsync(AdminContext.Get(http).Actor, "signin.unblock", "Network", network, "Sign-ins from this network allowed again");
+            return FlashCookie.Redirect(http, "/admin/audit", $"{network} can sign in again.");
         });
     }
 

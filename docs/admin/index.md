@@ -20,6 +20,9 @@ you may not see is not listed, a button you may not use is not shown, and the se
 - Wrong passwords are limited per account and network (5 per 15 minutes from one network), not by locking the
   account, so nobody can keep you out by guessing. Every failure shows the same message; the **Audit log** has the
   details.
+- A network that keeps guessing is **blocked** for 15 minutes, then 1 hour, 6 hours, 1 day and 1 week for each new
+  block (even the right password is refused meanwhile). Blocked networks are listed at the top of the **Audit log**,
+  where an administrator can **Unblock** one, for example their own after too many typos. A restart clears all blocks.
 - An account that is **invalid**, or that has no permission on any group, cannot sign in.
 - A session ends after 8 hours without activity, 12 hours after sign-in, or when the password is reset or the account
   made invalid. Permissions are checked on every request, so taking a role away takes effect on the user's next click.

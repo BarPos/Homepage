@@ -18,6 +18,7 @@ public static class WebExtensions
         services.AddScoped<AdminFilter>();
         services.AddSingleton<SignInLimiter>();
         services.AddSingleton<FormGuard>();
+        services.AddSingleton<SignInAudit>();
         services.AddOutputCache(SiteEndpoints.AddPublicCachePolicy);
         services.AddAntiforgery(o =>
         {
@@ -77,7 +78,19 @@ public static class WebExtensions
             h["Referrer-Policy"] = "strict-origin-when-cross-origin";
             h["X-Frame-Options"] = isAdmin ? "SAMEORIGIN" : "DENY";
             if (!h.ContainsKey("Content-Security-Policy")) h["Content-Security-Policy"] = isAdmin ? AdminCsp : PublicCsp;
+            // no-transform: proxies such as Cloudflare must not rewrite these. Cloudflare's email protection replaces
+            // addresses with "[email protected]" links and decodes them with a script that runs once per page load,
+            // so in the admin and in htmx fragments (swapped in later) the addresses would stay broken.
+            // Added when the response starts: antiforgery replaces Cache-Control on pages with a form.
             if (isAdmin) h.CacheControl = "no-store";
+            if (isAdmin || ctx.Request.Headers.ContainsKey("HX-Request"))
+                ctx.Response.OnStarting(() =>
+                {
+                    var cc = ctx.Response.Headers.CacheControl.ToString();
+                    if (!cc.Contains("no-transform", StringComparison.OrdinalIgnoreCase))
+                        ctx.Response.Headers.CacheControl = cc.Length > 0 ? cc + ", no-transform" : "no-transform";
+                    return Task.CompletedTask;
+                });
             await next();
         });
         app.UseStaticFiles();
